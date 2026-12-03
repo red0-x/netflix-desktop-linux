@@ -41,14 +41,21 @@ Then launch **Netflix** from your app menu, or run:
 ~/.local/opt/netflix-desktop/electron
 ```
 
-The first launch downloads the Widevine CDM. Give it a few seconds before the
-first playback.
+The first launch downloads the Widevine CDM. The window says so and waits for
+it (up to 15 seconds) before loading Netflix.
 
 ### Custom location / Electron version
 
 ```sh
 APP_DIR=$HOME/Apps/netflix ELECTRON_VERSION=42.11.10+wvcus ./install.sh
 ```
+
+The version must carry the `+wvcus` tag; plain Electron has no Widevine CDM.
+The zip is checked against the release's `SHASUMS256.txt` before it is
+unpacked; set `ELECTRON_SHA256=<sha256 of the zip>` to supply the hash
+yourself. An upgrade replaces `APP_DIR` as a whole, so pick a directory used
+only by this app. The launcher goes to `$XDG_DATA_HOME/applications`
+(default `~/.local/share/applications`).
 
 ## Uninstall
 
@@ -67,11 +74,16 @@ add the CDM through Chromium's component updater under the `wvcus` label.
 
 `src/main.js` does three things worth knowing:
 
-1. Calls `components.whenReady()` so the CDM is installed promptly instead of
-   on the updater's delayed timer.
+1. Waits for `components.whenReady()` (at most 15 seconds) before loading
+   Netflix, so the CDM is installed before the player starts.
 2. Strips the `Electron/x.y.z` and app-name tokens from the user agent, which
    otherwise trips up site feature detection.
-3. Denies and forwards non-Netflix popups to the system browser.
+3. Keeps the window on `netflix.com`: other popups and navigations open in the
+   system browser, and only the DRM and fullscreen permissions are granted.
+   A failed load shows the error with a Retry link.
+
+Tests: `node --test` (main process, Electron stubbed) and
+`bash test/installer.sh` (installer guards; nothing is downloaded or deleted).
 
 ## Troubleshooting
 
